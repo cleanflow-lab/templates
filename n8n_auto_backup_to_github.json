@@ -1,0 +1,311 @@
+{
+  "name": "Auto-Backup All n8n Workflows to GitHub (Daily)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Free Template: Daily n8n Backup to GitHub\n\n**Setup (2 Minutes):**\n1. Create an **n8n API Credential** (Settings -> n8n API) and select it in the `Get All Workflows` node.\n2. Create a **GitHub Personal Access Token** (repo scope) and select it in the 3 GitHub nodes.\n3. Update `YOUR_GITHUB_USERNAME` and `YOUR_BACKUP_REPO` in the `Prepare Backup Payload` node.\n4. Click **Test Workflow**, then toggle **Active** ON.",
+        "height": 240,
+        "width": 420,
+        "color": 4
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Sticky Note - Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 2
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Daily at 2:00 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "filters": {},
+        "requestOptions": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Get All Workflows",
+      "type": "n8n-nodes-base.n8n",
+      "typeVersion": 1,
+      "position": [
+        40,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Loop Over Workflows",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        280,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Edit these two values to match your GitHub repository\nconst GITHUB_OWNER = 'YOUR_GITHUB_USERNAME';\nconst GITHUB_REPO = 'YOUR_BACKUP_REPO';\n\nconst wf = $input.first().json;\n\n// Create a clean, filesystem-safe filename\nconst safeName = (wf.name || 'untitled')\n  .toLowerCase()\n  .replace(/[^a-z0-9]+/g, '_')\n  .replace(/^_+|_+$/g, '');\n\nconst filePath = `backups/${safeName}_${wf.id}.json`;\nconst fileContent = JSON.stringify(wf, null, 2);\nconst commitDate = new Date().toISOString().split('T')[0];\n\nreturn [\n  {\n    json: {\n      githubOwner: GITHUB_OWNER,\n      githubRepo: GITHUB_REPO,\n      filePath,\n      fileContent,\n      workflowName: wf.name,\n      workflowId: wf.id,\n      commitMessage: `chore(backup): ${wf.name} (${commitDate})`\n    }\n  }\n];"
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Prepare Backup Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "owner": {
+          "__rl": true,
+          "value": "={{ $json.githubOwner }}",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "={{ $json.githubRepo }}",
+          "mode": "name"
+        },
+        "filePath": "={{ $json.filePath }}",
+        "asBinaryProperty": false,
+        "additionalParameters": {}
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Check If File Exists",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [
+        760,
+        60
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-file-exists",
+              "leftValue": "={{ $json.sha }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "File Already Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "={{ $('Prepare Backup Payload').item.json.githubOwner }}",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "={{ $('Prepare Backup Payload').item.json.githubRepo }}",
+          "mode": "name"
+        },
+        "filePath": "={{ $('Prepare Backup Payload').item.json.filePath }}",
+        "fileContent": "={{ $('Prepare Backup Payload').item.json.fileContent }}",
+        "commitMessage": "={{ $('Prepare Backup Payload').item.json.commitMessage }}"
+      },
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Update Existing File",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "create",
+        "owner": {
+          "__rl": true,
+          "value": "={{ $('Prepare Backup Payload').item.json.githubOwner }}",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "={{ $('Prepare Backup Payload').item.json.githubRepo }}",
+          "mode": "name"
+        },
+        "filePath": "={{ $('Prepare Backup Payload').item.json.filePath }}",
+        "fileContent": "={{ $('Prepare Backup Payload').item.json.fileContent }}",
+        "commitMessage": "={{ $('Prepare Backup Payload').item.json.commitMessage }}"
+      },
+      "id": "a1b2c3d4-0009-4000-8000-000000000009",
+      "name": "Create New File",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        180
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily at 2:00 AM": {
+      "main": [
+        [
+          {
+            "node": "Get All Workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Workflows": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Workflows": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Prepare Backup Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Backup Payload": {
+      "main": [
+        [
+          {
+            "node": "Check If File Exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check If File Exists": {
+      "main": [
+        [
+          {
+            "node": "File Already Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File Already Exists?": {
+      "main": [
+        [
+          {
+            "node": "Update Existing File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create New File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Existing File": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create New File": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "backup"
+    },
+    {
+      "name": "self-hosted"
+    }
+  ]
+}
