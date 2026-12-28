@@ -1,0 +1,333 @@
+{
+  "name": "CleanFlow Lab — EP02: 10-Node AI Lead Enrichment Agent (Benchmark)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## CleanFlow Lab — EP02 Benchmark Template\n**10-Node AI Lead Enrichment Agent**\n\n- **Make.com Credits Estimate**: ~20 Credits / lead (7 base modules + 6 iterator loop + ~7 AI agent tool calls)\n- **n8n Billing**: **1 Execution / lead** (regardless of loop count or AI tool calls)\n\n### Setup Instructions\n1. Add your OpenAI (or Anthropic/OpenRouter) API credential to the **LLM / AI** nodes.\n2. Replace placeholder Webhook / Google Sheets / Slack credentials with your own.\n3. Activate the workflow and send a POST request with `{ \"name\": \"Alex Rivera\", \"email\": \"alex@acme.io\", \"company\": \"Acme Cloud\", \"website\": \"https://example.com\" }` to benchmark single-run and 50-request burst concurrency.\n\nRepo: https://github.com/cleanflow-lab/templates",
+        "height": 340,
+        "width": 520,
+        "color": 5
+      },
+      "id": "sticky-overview-00",
+      "name": "Sticky Note — Benchmark Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -380,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cleanflow-lead-benchmark",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-01-webhook",
+      "name": "1. Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -360,
+        200
+      ],
+      "webhookId": "cleanflow-ep02-lead-benchmark"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst rawUrl = (body.website || '').trim();\nconst normalizedUrl = rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl || 'example.com'}`;\nconst email = (body.email || 'unknown@example.com').toLowerCase().trim();\nconst domain = email.includes('@') ? email.split('@')[1] : 'example.com';\n\nreturn [{\n  json: {\n    lead_id: body.lead_id || `lead_${Date.now()}`,\n    name: body.name || 'Prospect',\n    email,\n    company: body.company || domain,\n    website: normalizedUrl,\n    received_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "node-02-normalize",
+      "name": "2. Validate & Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.website }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "node-03-fetch-site",
+      "name": "3. Fetch Company Website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        120,
+        200
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"response_format\": { \"type\": \"json_object\" },\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a B2B Lead Enrichment AI Agent. Analyze the lead and website snippet. Return strict JSON with keys: company_summary (string), icp_score (integer 0-100), and pain_points (array of exactly 3 short strings).\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Company: {{ $('2. Validate & Normalize').item.json.company }}\\nWebsite: {{ $('2. Validate & Normalize').item.json.website }}\\nHTML Snippet: {{ ($json.data || '').slice(0, 2500).replace(/\\s+/g, ' ') }}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "node-04-ai-agent",
+      "name": "4. AI Agent — Enrich & Score ICP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $('2. Validate & Normalize').first().json;\nconst rawContent = $input.first().json.choices?.[0]?.message?.content || '{}';\nlet parsed;\ntry {\n  parsed = JSON.parse(rawContent);\n} catch (e) {\n  parsed = {\n    company_summary: 'Unable to parse website summary.',\n    icp_score: 50,\n    pain_points: [\n      'Manual lead qualification slows down response time',\n      'Fragmented CRM data across marketing tools',\n      'High SaaS orchestration costs at scale'\n    ]\n  };\n}\n\nconst points = Array.isArray(parsed.pain_points) && parsed.pain_points.length\n  ? parsed.pain_points.slice(0, 3)\n  : ['Manual workflows', 'Data silos', 'Rising automation costs'];\n\nreturn points.map((pain_point, idx) => ({\n  json: {\n    ...lead,\n    company_summary: parsed.company_summary || '',\n    icp_score: Number(parsed.icp_score) || 50,\n    pain_point_index: idx + 1,\n    pain_point\n  }\n}));"
+      },
+      "id": "node-05-iterator",
+      "name": "5. Split Out 3 Pain Points (Iterator)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Write one concise, non-salesy B2B cold email opener sentence (under 22 words) addressing the prospect's specific pain point.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Prospect: {{ $json.name }} at {{ $json.company }}. Pain point: {{ $json.pain_point }}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "node-06-ai-personalizer",
+      "name": "6. AI Cold Email Personalizer (x3 Loop)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst base = $('5. Split Out 3 Pain Points (Iterator)').first().json;\nconst openers = items.map((item, idx) => ({\n  index: idx + 1,\n  opener: item.json.choices?.[0]?.message?.content?.trim() || ''\n}));\n\nreturn [{\n  json: {\n    lead_id: base.lead_id,\n    name: base.name,\n    email: base.email,\n    company: base.company,\n    website: base.website,\n    company_summary: base.company_summary,\n    icp_score: base.icp_score,\n    personalized_openers: openers,\n    processed_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "node-07-aggregator",
+      "name": "7. Aggregate Enriched Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-icp-score",
+              "leftValue": "={{ $json.icp_score }}",
+              "rightValue": 75,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-08-router",
+      "name": "8. IF High-Value ICP (>= 75)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/REPLACE/WITH/YOUR_WEBHOOK",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"High-Value Lead ({{ $json.icp_score }}/100): {{ $json.name }} @ {{ $json.company }} — {{ $json.email }}\"\n}",
+        "options": {}
+      },
+      "id": "node-09-crm-slack",
+      "name": "9. High-ICP Slack & CRM Push",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1580,
+        100
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  status: 'enriched',\n  platform: 'n8n',\n  executions_billed: 1,\n  lead_id: $('7. Aggregate Enriched Lead').item.json.lead_id,\n  icp_score: $('7. Aggregate Enriched Lead').item.json.icp_score,\n  tier: $('7. Aggregate Enriched Lead').item.json.icp_score >= 75 ? 'high_value' : 'nurture_archive',\n  openers_generated: $('7. Aggregate Enriched Lead').item.json.personalized_openers.length\n} }}",
+        "options": {}
+      },
+      "id": "node-10-respond",
+      "name": "10. Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "1. Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "2. Validate & Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Validate & Normalize": {
+      "main": [
+        [
+          {
+            "node": "3. Fetch Company Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Fetch Company Website": {
+      "main": [
+        [
+          {
+            "node": "4. AI Agent — Enrich & Score ICP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. AI Agent — Enrich & Score ICP": {
+      "main": [
+        [
+          {
+            "node": "5. Split Out 3 Pain Points (Iterator)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Split Out 3 Pain Points (Iterator)": {
+      "main": [
+        [
+          {
+            "node": "6. AI Cold Email Personalizer (x3 Loop)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. AI Cold Email Personalizer (x3 Loop)": {
+      "main": [
+        [
+          {
+            "node": "7. Aggregate Enriched Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Aggregate Enriched Lead": {
+      "main": [
+        [
+          {
+            "node": "8. IF High-Value ICP (>= 75)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. IF High-Value ICP (>= 75)": {
+      "main": [
+        [
+          {
+            "node": "9. High-ICP Slack & CRM Push",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10. Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. High-ICP Slack & CRM Push": {
+      "main": [
+        [
+          {
+            "node": "10. Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "cleanflow-ep02-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "cleanflow-lab-templates"
+  },
+  "tags": [
+    {
+      "name": "CleanFlow Lab"
+    },
+    {
+      "name": "EP02 Benchmark"
+    },
+    {
+      "name": "AI Lead Enrichment"
+    }
+  ]
+}
