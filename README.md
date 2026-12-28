@@ -8,7 +8,7 @@ Every workflow here is 100% free, stripped of credentials, and ready to import i
 ## 📦 EP01: Daily Auto-Backup All n8n Workflows to GitHub
 
 - **Template File**: [`n8n_auto_backup_to_github.json`](./n8n_auto_backup_to_github.json)
-- **Video Walkthrough**: *n8n Cloud vs Hostinger vs Railway (2026 Real Cost & Setup Guide)* — Watch on **CleanFlow Lab (YouTube)**
+- **Video Walkthrough**: [n8n Cloud vs Hostinger vs Railway (2026 Real Cost & Setup Guide)](https://www.youtube.com/watch?v=k2TWJokPPe4) — Watch on **CleanFlow Lab (YouTube)**
 
 ### 📊 2026 n8n Hosting Cost Chart (Quick Reference)
 
