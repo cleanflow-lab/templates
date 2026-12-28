@@ -5,6 +5,27 @@ Every workflow here is 100% free, stripped of credentials, and ready to import i
 
 ---
 
+## 📦 EP02: 10-Node AI Lead Enrichment Agent (n8n vs Make.com Benchmark)
+
+- **Template File**: [`n8n_ai_lead_enrichment_benchmark.json`](./n8n_ai_lead_enrichment_benchmark.json)
+- **Video Walkthrough**: [n8n vs Make.com in 2026: Real AI Workflow Cost & Speed Test](https://www.youtube.com/watch?v=T2rtQbfPxZ4) — Watch on **CleanFlow Lab (YouTube)**
+
+### 📊 2026 Monthly Cost Crossover (10-Node AI Agent = ~20 Make Credits vs 1 n8n Execution)
+
+| Monthly Volume | Make.com (Core / Pro) | n8n Cloud | Self-Hosted n8n (Hostinger KVM 2) |
+| :--- | :--- | :--- | :--- |
+| **500 leads** (10k credits) | **–.59** (Core) / –.82 (Pro) | €20–€24 (Starter) | ~.99–.99 *(2-yr promo)* |
+| **2,500 leads** (50k credits) | **–** (Core 150k) / – (Pro) | **€20–€24** (Starter) | ~.99–.99 |
+| **10,000 leads** (200k credits) | **–+** | **€50–€60** (Pro) | **~.99–.99** (Unlimited) |
+
+### 🚀 Quick Import (2 Minutes)
+1. Download [`n8n_ai_lead_enrichment_benchmark.json`](./n8n_ai_lead_enrichment_benchmark.json).
+2. In n8n, create a new workflow → click `...` (top right) → **Import from File**.
+3. Attach your OpenAI (or Anthropic/OpenRouter) credential to the AI nodes and replace placeholder Slack/Sheets credentials.
+4. Send a `POST` request to the Webhook URL to test single-run latency or a 50-request concurrency burst.
+
+---
+
 ## 📦 EP01: Daily Auto-Backup All n8n Workflows to GitHub
 
 - **Template File**: [`n8n_auto_backup_to_github.json`](./n8n_auto_backup_to_github.json)
@@ -49,5 +70,4 @@ Every workflow here is 100% free, stripped of credentials, and ready to import i
 ---
 
 ## 🗺️ Coming Soon
-- **EP02**: `n8n vs Make.com in 2026: Real AI Workflow Cost & Speed Test` (Benchmark JSON)
 - **EP03**: `AI Voice Agent with n8n + ElevenLabs + Twilio` (Full Workflow JSON)
